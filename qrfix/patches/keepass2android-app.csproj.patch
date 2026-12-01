@@ -1,10 +1,35 @@
 --- a/src/keepass2android-app/keepass2android-app.csproj
 +++ b/src/keepass2android-app/keepass2android-app.csproj
-@@ -776,7 +776,12 @@
-     <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.5.0.4" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'!='Billing'" />
+@@ -760,23 +760,31 @@
+     <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.9.2.1" />
+     <!-- Pin SavedState.Ktx to match the SavedState 1.3.1.1 pulled in by CameraX 1.4.x (avoids duplicate ViewKt class in D8) -->
+     <PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Ktx" Version="1.3.1.1" />
+-    <PackageReference Include="Xamarin.AndroidX.AppCompat" Version="1.7.1.1" />
+-    <PackageReference Include="Xamarin.AndroidX.AppCompat.AppCompatResources" Version="1.7.1.1" />
++    <!-- qrfix: bumped AppCompat 1.7.1.1 → 1.7.1.4 (bundled ML Kit BarcodeScanning requires >=1.7.1.4, NU1605) -->
++    <PackageReference Include="Xamarin.AndroidX.AppCompat" Version="1.7.1.4" />
++    <PackageReference Include="Xamarin.AndroidX.AppCompat.AppCompatResources" Version="1.7.1.4" />
+     <PackageReference Include="Xamarin.AndroidX.AutoFill" Version="1.1.0.30" />
+     <PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.27" />
+     <PackageReference Include="Xamarin.AndroidX.CoordinatorLayout" Version="1.3.0" />
+     <PackageReference Include="Xamarin.AndroidX.Credentials" Version="1.5.0" />
+     <PackageReference Include="Xamarin.AndroidX.CursorAdapter" Version="1.0.0.34" />
+-    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common" Version="2.9.2.1" />
+-    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Runtime" Version="2.9.2.1" />
++    <!-- qrfix: bumped Lifecycle 2.9.2.1 → 2.11.0.1 (bundled ML Kit BarcodeScanning requires >=2.11.0.1, NU1605) -->
++    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common" Version="2.11.0.1" />
++    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Runtime" Version="2.11.0.1" />
+     <PackageReference Include="Xamarin.AndroidX.Preference" Version="1.2.1.12" />
+     <PackageReference Include="Xamarin.Google.Android.Material" Version="1.12.0.2" />
+     <PackageReference Include="Xamarin.Google.Guava" Version="33.4.0.1" />
+     <PackageReference Include="Xamarin.GooglePlayServices.Auth" Version="121.3.0.1" Condition="'$(Flavor)'!='NoNet'" />
+-    <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.5.0.4" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'!='Billing'" />
++    <!-- qrfix: bumped Base to 118.10.0.2 (bundled ML Kit BarcodeScanning requires >=118.10.0.2, NU1605) -->
++    <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.10.0.2" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'!='Billing'" />
      <!-- BillingClient requires a newer Play Services Base; keep the old version for the other builds -->
-     <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.7.1" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'=='Billing'" />
+-    <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.7.1" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'=='Billing'" />
 -    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.10" Condition="'$(Flavor)'!='NoNet'" />
++    <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.10.0.2" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'=='Billing'" />
 +    <!-- v1.16-qrfix: replaced Xamarin.GooglePlayServices.Code.Scanner (GMS Google
 +         Code Scanner, requires the ML Kit "barcode_ui" dynamic module that is
 +         usually unavailable on sideloaded installs) with the BUNDLED ML Kit
