@@ -7,7 +7,8 @@
 #   3. 按上游官方 release.yml 同款流程构建签名 APK
 #
 # 产物：
-#   - 每次推送/手动触发：在 Actions 的 Artifacts 中下载 APK（含全部 4 种 ABI）
+#   - 推送 v* 版本号标签（如 v1.16-r2-1）或手动触发时构建
+#   - 每次构建：在 Actions 的 Artifacts 中下载 APK（含全部 4 种 ABI）
 #   - 推送 v* 标签：额外自动创建 GitHub Release 并附上 APK
 #
 # 签名（可选）：
@@ -24,7 +25,6 @@ name: Build QRFix APK
 
 on:
   push:
-    branches: [main, master]
     tags: ['v*']
   workflow_dispatch:
 
