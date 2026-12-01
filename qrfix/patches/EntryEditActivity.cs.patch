@@ -1,0 +1,128 @@
+--- a/src/keepass2android-app/EntryEditActivity.cs
++++ b/src/keepass2android-app/EntryEditActivity.cs
+@@ -37,10 +37,8 @@
+ using System.Text;
+ using Android.Content.Res;
+ using Android.Database;
+-#if !NO_QR_SCANNER
+-using Android.Gms.Common;
+-using Android.Gms.Tasks;
+-#endif
++// v1.16-qrfix: removed Android.Gms.Common / Android.Gms.Tasks usings —
++// QR scanning no longer goes through the GMS Google Code Scanner.
+ using Android.Graphics;
+ using Android.Graphics.Drawables;
+ using Android.Runtime;
+@@ -57,10 +55,7 @@
+ using Uri = Android.Net.Uri;
+ using Resource = keepass2android.Resource;
+ using Google.Android.Material.TextField;
+-#if !NO_QR_SCANNER
+-using Xamarin.Google.MLKit.Vision.Barcode.Common;
+-using Xamarin.Google.MLKit.Vision.CodeScanner;
+-#endif
++// v1.16-qrfix: removed MLKit Vision CodeScanner (GMS dynamic-module based) usings.
+ using Console = System.Console;
+ 
+ namespace keepass2android
+@@ -384,39 +379,14 @@
+       };
+ #if !NO_QR_SCANNER
+ 
+-      dlgView.FindViewById<Button>(Resource.Id.totp_scan).Click += async (object o, EventArgs args) =>
++      // v1.16-qrfix: launch the in-app scanner (bundled ML Kit + CameraX single
++      // Preview stream). Replaces the GMS Google Code Scanner, whose ML Kit
++      // "barcode_ui" dynamic module is usually not available on sideloaded
++      // installs (Android 12 flash-then-nothing bug) and whose failure listener
++      // was silent (Console.WriteLine only). The new scanner never needs GMS.
++      dlgView.FindViewById<Button>(Resource.Id.totp_scan).Click += (object o, EventArgs args) =>
+       {
+-        if (GoogleApiAvailability.Instance.IsGooglePlayServicesAvailable(_activity) != ConnectionResult.Success)
+-        {
+-          App.Kp2a.ShowMessage(_activity, Resource.String.qr_scanning_error_no_google_play_services,
+-                    MessageSeverity.Error);
+-          return;
+-        }
+-
+-        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
+-                  .SetBarcodeFormats(Barcode.FormatQrCode)
+-                  .Build();
+-        var scanner = GmsBarcodeScanning.GetClient(_activity, options);
+-
+-        scanner.StartScan()
+-                  .AddOnSuccessListener(new SuccessListener((barcode) =>
+-                  {
+-                    if (barcode.RawValue?.StartsWith("otpauth://") == true)
+-                    {
+-                      dialog.Dismiss();
+-                      ValueTextView.Text = barcode.RawValue;
+-                    }
+-                    else
+-                    {
+-                      App.Kp2a.ShowMessage(_activity, "Scanned code should contain an otpauth:// text.", MessageSeverity.Warning);
+-                    }
+-                  }))
+-                  .AddOnFailureListener(new FailureListener((e) =>
+-                  {
+-                    Console.WriteLine($"Scan failed: {Util.GetErrorMessage(e)}");
+-                  }));
+-
+-
++        ScanQrActivity.BeginScan(_activity, dialog, ValueTextView);
+       };
+ #else
+             dlgView.FindViewById<Button>(Resource.Id.totp_scan).Visibility = ViewStates.Gone;
+@@ -1505,6 +1475,13 @@
+               _cameraPhotoFilename = data?.GetStringExtra(CapturePhotoActivity.ExtraFilename) ?? "photo.jpg";
+             }
+           }
++#if !NO_QR_SCANNER
++          else if (requestCode == ScanQrActivity.RequestCodeScanQr)
++          {
++            // v1.16-qrfix: apply the scanned otpauth:// URI to the remembered TOTP dialog.
++            ScanQrActivity.CompleteScan(data?.GetStringExtra(ScanQrActivity.ExtraOtpauthUri));
++          }
++#endif
+           return;
+         case Result.Canceled:
+           return;
+@@ -1899,37 +1876,8 @@
+ 
+     }
+   }
+-#if !NO_QR_SCANNER
+-  public class SuccessListener : Object, IOnSuccessListener
+-  {
+-    private readonly Action<Barcode> _onSuccess;
+-
+-    public SuccessListener(Action<Barcode> onSuccess)
+-    {
+-      _onSuccess = onSuccess;
+-    }
+-
+-    public void OnSuccess(Object result)
+-    {
+-      _onSuccess?.Invoke((Barcode)result);
+-    }
+-  }
+-
+-  public class FailureListener : Java.Lang.Object, IOnFailureListener
+-  {
+-    private readonly Action<Exception> _onFailure;
+-
+-    public FailureListener(Action<Exception> onFailure)
+-    {
+-      _onFailure = onFailure;
+-    }
+-
+-    public void OnFailure(Java.Lang.Exception e)
+-    {
+-      _onFailure?.Invoke(e);
+-    }
+-  }
+-#endif
++// v1.16-qrfix: removed the GMS-based SuccessListener/FailureListener helper
++// classes — the in-app ScanQrActivity owns its own ML Kit listeners now.
+ 
+   public class DefaultEdit : EditModeBase
+   {

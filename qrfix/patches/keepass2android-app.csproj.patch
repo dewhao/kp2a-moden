@@ -1,0 +1,16 @@
+--- a/src/keepass2android-app/keepass2android-app.csproj
++++ b/src/keepass2android-app/keepass2android-app.csproj
+@@ -776,7 +776,12 @@
+     <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.5.0.4" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'!='Billing'" />
+     <!-- BillingClient requires a newer Play Services Base; keep the old version for the other builds -->
+     <PackageReference Include="Xamarin.GooglePlayServices.Base" Version="118.7.1" Condition="'$(Flavor)'!='NoNet' And '$(DonationMode)'=='Billing'" />
+-    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.10" Condition="'$(Flavor)'!='NoNet'" />
++    <!-- v1.16-qrfix: replaced Xamarin.GooglePlayServices.Code.Scanner (GMS Google
++         Code Scanner, requires the ML Kit "barcode_ui" dynamic module that is
++         usually unavailable on sideloaded installs) with the BUNDLED ML Kit
++         barcode scanning binding — the .tflite models are packed into the APK,
++         fully offline, no Google Play services involvement, no module download. -->
++    <PackageReference Include="Xamarin.Google.MLKit.BarcodeScanning" Version="117.3.0.9" Condition="'$(Flavor)'!='NoNet'" />
+     <PackageReference Include="Xamarin.Android.Google.BillingClient" Version="8.0.0" Condition="'$(DonationMode)'=='Billing'" />
+   </ItemGroup>
+   <Target Name="ValidateDonationMode" BeforeTargets="BeforeBuild;CollectPackageReferences">

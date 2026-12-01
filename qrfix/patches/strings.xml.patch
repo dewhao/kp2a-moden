@@ -1,0 +1,18 @@
+--- a/src/keepass2android-app/Resources/values/strings.xml
++++ b/src/keepass2android-app/Resources/values/strings.xml
+@@ -388,6 +388,15 @@
+   <string name="capture_size_small">Small</string>
+   <string name="capture_size_medium">Medium</string>
+   <string name="capture_size_original">Original</string>
++  <!-- v1.16-qrfix: in-app QR scanning (bundled ML Kit + CameraX) -->
++  <string name="scan_qr_title">Scan QR code</string>
++  <string name="scan_qr_paste_uri">Paste otpauth:// URI</string>
++  <string name="scan_qr_invalid_uri">The pasted text is not a valid otpauth:// URI.</string>
++  <string name="scan_qr_status_starting">Starting camera…</string>
++  <string name="scan_qr_status_no_frames">No preview frames available</string>
++  <string name="scan_qr_status_not_otpauth">QR code detected, but it is not an otpauth:// code</string>
++  <string name="scan_qr_status_value_unreadable">Barcode found but value unreadable</string>
++  <string name="scan_qr_status_not_responding">Scanner not responding, retrying…</string>
+   <string name="add_extra_string">Add additional string</string>
+   <string name="configure_totp">Configure TOTP</string>
+   <string name="totp_secret_key">Secret key</string>

@@ -1,0 +1,81 @@
+--- /dev/null
++++ b/src/keepass2android-app/Resources/layout/scan_qr.xml
+@@ -0,0 +1,78 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  In-app TOTP QR scanning layout (v1.16-qrfix).
++  PreviewView uses implementationMode="compatible" (TextureView): SurfaceView
++  ("performance" mode) fails to composite on some Android 12 / OEM ROMs,
++  which caused a black preview. TextureView also makes PreviewView.Bitmap
++  polling reliable, which is how frames are fed to ML Kit.
++-->
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="@android:color/black">
++
++    <!-- Live camera preview - fills the entire screen -->
++    <androidx.camera.view.PreviewView
++        android:id="@+id/qr_camera_preview"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        app:implementationMode="compatible"
++        app:scaleType="fillCenter" />
++
++    <!-- Scanning frame guide -->
++    <View
++        android:id="@+id/qr_frame_guide"
++        android:layout_width="260dp"
++        android:layout_height="260dp"
++        android:layout_gravity="center"
++        android:background="@android:color/transparent" />
++
++    <!-- Bottom control bar overlaid on the preview -->
++    <LinearLayout
++        android:id="@+id/qr_controls"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_gravity="bottom"
++        android:background="#CC000000"
++        android:orientation="vertical"
++        android:padding="12dp">
++
++        <!-- Live status line: makes every failure path user-visible.
++             Shows frame/detection/error counters, ML Kit errors, or
++             "detected but unreadable" hints for self-diagnosis. -->
++        <TextView
++            android:id="@+id/qr_status"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center"
++            android:textColor="@android:color/white"
++            android:textSize="13sp"
++            android:paddingBottom="8dp" />
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center"
++            android:orientation="horizontal">
++
++            <!-- Fallback: paste an otpauth:// URI when the camera is unusable -->
++            <Button
++                android:id="@+id/btn_paste_uri"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:layout_marginEnd="6dp"
++                android:text="@string/scan_qr_paste_uri" />
++
++            <Button
++                android:id="@+id/btn_scan_cancel"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:layout_marginStart="6dp"
++                android:text="@string/cancel" />
++        </LinearLayout>
++    </LinearLayout>
++
++</FrameLayout>
