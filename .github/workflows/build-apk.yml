@@ -1,0 +1,217 @@
+# =============================================================================
+# KP2A QRFix — 自动打包可安装 APK 的 GitHub Actions 工作流
+#
+# 本仓库只包含 qrfix/ 修复层（不含上游源码树），因此工作流会：
+#   1. 克隆上游 PhilippC/keepass2android v1.16-r2（含子模块）作为基准
+#   2. 用 qrfix/build/apply.sh 把 TOTP 扫码修复覆盖到基准源码树
+#   3. 按上游官方 release.yml 同款流程构建签名 APK
+#
+# 产物：
+#   - 每次推送/手动触发：在 Actions 的 Artifacts 中下载 APK（含全部 4 种 ABI）
+#   - 推送 v* 标签：额外自动创建 GitHub Release 并附上 APK
+#
+# 签名（可选）：
+#   - 配置以下 Secrets 后使用正式签名（alias 固定为 kp2a）：
+#       ANDROID_KEYSTORE_BASE64   keystore 文件的 base64（certutil -encode ... 生成）
+#       ANDROID_KEYSTORE_PASSWORD keystore 口令
+#       ANDROID_KEY_PASSWORD      key 口令
+#   - 未配置 Secrets 时：使用 debug 签名打包，APK 同样可直接安装到手机测试
+#
+# 环境：windows-2022（与上游官方 CI 完全一致，已知可成功构建）
+# =============================================================================
+
+name: Build QRFix APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    env:
+      UPSTREAM_REF: v1.16-r2          # 基准版本（与 qrfix/BASELINE.txt 对应）
+      FLAVOR: Net                     # 使用 AndroidManifest_net.xml（qrfix 已修改）
+
+    steps:
+      # ------------------------------------------------------------------
+      # 0. 检出本仓库（qrfix/ 修复层）
+      # ------------------------------------------------------------------
+      - name: Checkout this repo (qrfix layer)
+        uses: actions/checkout@v4
+
+      # ------------------------------------------------------------------
+      # 1. 拉取上游 v1.16-r2 基准源码（含子模块），并应用 qrfix 修复
+      # ------------------------------------------------------------------
+      - name: Fetch upstream v1.16-r2 baseline
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$UPSTREAM_REF" \
+            --recurse-submodules --shallow-submodules \
+            https://github.com/PhilippC/keepass2android.git keepass2android
+          echo "Baseline commit: $(git -C keepass2android rev-parse HEAD)"
+          cat qrfix/BASELINE.txt
+
+      - name: Apply qrfix overlay (TOTP in-app scanning fix)
+        shell: bash
+        run: bash qrfix/build/apply.sh
+
+      # ------------------------------------------------------------------
+      # 2. 构建环境：JDK 17 + .NET 9 + Gradle + Android SDK/NDK
+      # ------------------------------------------------------------------
+      - name: Switch to JDK-17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup .NET SDK 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Setup Gradle (cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # 上游官方 CI 同款 SDK/NDK（NDK >= 28 以支持 16KB page size）
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;28.2.13676358
+
+      - name: Export NDK environment
+        shell: bash
+        run: |
+          ndk_base="$ANDROID_SDK_ROOT/ndk"
+          ndk_dir=""
+          if [ -d "$ndk_base" ]; then
+            for name in $(ls -1 "$ndk_base" | sort -V); do
+              major=${name%%.*}
+              case "$major" in ''|*[!0-9]*) continue ;; esac
+              [ "$major" -ge 28 ] && ndk_dir="$ndk_base/$name"
+            done
+          fi
+          if [ -z "$ndk_dir" ]; then
+            echo "No NDK >= 28 found in $ndk_base." >&2
+            exit 1
+          fi
+          echo "Using NDK $ndk_dir"
+          echo "ANDROID_NDK_ROOT=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+
+      # windows-2022 的页面文件过小会导致 D8/java.exe OOM（上游官方 CI 同款规避）
+      - name: Configure Pagefile
+        uses: al-cheb/configure-pagefile-action@a3b6ebd6b634da88790d9c58d4b37a7f4a7b8708 # v1.4
+        with:
+          minimum-size: 8GB
+
+      # ------------------------------------------------------------------
+      # 3. 缓存 NuGet 包
+      # ------------------------------------------------------------------
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('keepass2android/src/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      # ------------------------------------------------------------------
+      # 4. 构建：native → java → manifest → restore → 签名 APK
+      #    （与上游 release.yml 的 make 流程一致）
+      # ------------------------------------------------------------------
+      - name: Build native dependencies (argon2 via NDK)
+        shell: cmd
+        working-directory: keepass2android
+        run: make native
+
+      - name: Build java dependencies
+        shell: cmd
+        working-directory: keepass2android
+        run: make java
+
+      - name: Link flavor manifest (Net)
+        shell: cmd
+        working-directory: keepass2android
+        run: make manifestlink Flavor=${{ env.FLAVOR }}
+
+      - name: Restore NuGet dependencies
+        shell: cmd
+        working-directory: keepass2android
+        run: make nuget Flavor=${{ env.FLAVOR }}
+
+      # 正式签名（可选）：配置了 ANDROID_KEYSTORE_BASE64 等 Secrets 时生效；
+      # 未配置时 make 不传 AndroidKeyStore，.NET for Android 自动用 debug 签名，
+      # 产出的 APK 依然可以直接安装到手机。
+      - name: Decode release keystore (optional)
+        id: keystore
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/kp2a.keystore"
+            echo "KeyStore=$GITHUB_WORKSPACE/kp2a.keystore" >> "$GITHUB_ENV"
+            echo "has-keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has-keystore=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置 ANDROID_KEYSTORE_BASE64，将使用 debug 签名（可直接安装测试）"
+          fi
+
+      - name: Build signed APK
+        shell: cmd
+        working-directory: keepass2android
+        env:
+          MyAndroidSigningStorePass: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MyAndroidSigningKeyPass: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: make apk Flavor=${{ env.FLAVOR }} Configuration=Release
+
+      # ------------------------------------------------------------------
+      # 5. 整理产物并上传
+      # ------------------------------------------------------------------
+      - name: Collect APK
+        id: collect
+        shell: bash
+        run: |
+          mkdir -p dist
+          found=$(find keepass2android/src/keepass2android-app/bin -type f -name "*-Signed.apk" | head -1)
+          if [ -z "$found" ]; then
+            echo "::error::未找到签名 APK，构建产物目录："
+            find keepass2android/src/keepass2android-app/bin -name "*.apk" || true
+            exit 1
+          fi
+          version=$(grep -o 'android:versionName="[^"]*"' keepass2android/src/keepass2android-app/AndroidManifest.xml | cut -d'"' -f2)
+          out="dist/KP2A-QRFix-${version}-${GITHUB_SHA::8}-Signed.apk"
+          cp "$found" "$out"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "APK: $out ($(du -h "$out" | cut -f1))"
+          sha256sum "$out"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KP2A-QRFix-APK
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # ------------------------------------------------------------------
+      # 6. 推送 v* 标签时自动创建 Release 并附上 APK
+      # ------------------------------------------------------------------
+      - name: Create GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

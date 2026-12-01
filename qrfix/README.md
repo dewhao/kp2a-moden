@@ -44,13 +44,26 @@ python qrfix/tests/run_checks.py
 覆盖：XML 良构 ×6、C# 花括号/预处理配对 ×4、GMS 残留清零、csproj 包替换、
 Manifest 清理 ×3、布局字符串/控件 id/布局文件引用、请求码无冲突（37327）。
 
-## 构建（本地 .NET Android 环境）
+## 构建
+
+### 方式一：GitHub Actions 自动打包（推荐）
+
+工作流 `.github/workflows/build-apk.yml`：推送代码到 GitHub 后自动克隆上游
+v1.16-r2（含子模块）→ 应用 qrfix 覆盖 → 按上游官方 release CI 同款流程
+（windows-2022 + JDK17 + .NET 9 + NDK28 + `make apk`）构建**签名 APK**
+（含全部 4 种 ABI）。
+
+- 产物：Actions 页面 Artifacts 下载 `KP2A-QRFix-APK`；推 `v*` 标签还会自动创建 GitHub Release；
+- 签名：可选配置 Secrets（`ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` /
+  `ANDROID_KEY_PASSWORD`，alias 固定 `kp2a`）；未配置时使用 debug 签名，APK 仍可直接安装到手机测试。
+
+### 方式二：本地构建
 
 ```bash
 # 1. 覆盖修复到基准源码树（可随时 restore 恢复基线，基线克隆保持 pristine）
 bash qrfix/build/apply.sh
 
-# 2. 构建（按 MD 文档教训，禁用 Fast Deployment，避免装机即闪退）
+# 2. 构建（目标框架为 net9.0-android；禁用 Fast Deployment，避免装机即闪退）
 cd keepass2android/src/keepass2android-app
 dotnet build -c Debug \
   -p:EmbedAssembliesIntoApk=true \
@@ -62,7 +75,7 @@ dotnet build -c Debug \
 bash qrfix/build/restore.sh
 ```
 
-> 输出 APK：`keepass2android/src/keepass2android-app/bin/Debug/net8.0-android/keepass2android.apk`
+> 输出 APK：`keepass2android/src/keepass2android-app/bin/Debug/net9.0-android/keepass2android.apk`
 
 ## 真机验证步骤
 
